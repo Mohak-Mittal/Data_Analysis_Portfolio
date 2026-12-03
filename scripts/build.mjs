@@ -70,7 +70,33 @@ async function build() {
   if (dev) html = html.replace('</body>', `<script>new EventSource('/__reload').onmessage=()=>location.reload()</script></body>`);
   await writeFile(path.join(out, 'index.html'), html);
 
+  if (!dev) await standalone(style, hasResume);
+
   console.log(`Built ${path.basename(out)}/ in ${Date.now() - started} ms. Resume: ${hasResume ? 'found' : 'not added yet'}.`);
+}
+
+/** One self-contained file that opens by double-click (no server, no install). */
+async function standalone(style, hasResume) {
+  const bundle = await esbuild.build({
+    absWorkingDir: root, entryPoints: ['src/main.tsx'], bundle: true, format: 'iife', target: 'es2022', jsx: 'automatic',
+    minify: true, write: false, outdir: 'unused', legalComments: 'none',
+    define: { 'process.env.NODE_ENV': '"production"', __HAS_RESUME__: String(hasResume) },
+  });
+  let inline = style;
+  for (const [match, name] of style.matchAll(/url\(["']?fonts\/([\w-]+\.woff)["']?\)/g)) {
+    const data = await readFile(path.join(root, 'public/assets/fonts', name));
+    inline = inline.replace(match, () => `url(data:font/woff;base64,${data.toString('base64')})`);
+  }
+  const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  const icon = `data:image/svg+xml,${encodeURIComponent(await readFile(path.join(root, 'public/favicon.svg'), 'utf8'))}`;
+  const html = (await readFile(path.join(root, 'index.html'), 'utf8'))
+    .replace(/\s*<link rel="preload"[^>]*>/, '')
+    .replace(/\s*<meta property="og:image[^>]*>/g, '')
+    .replace('href="favicon.svg"', () => `href="${icon}"`)
+    .replace('<link rel="stylesheet" href="%CSS%" />', () => `<style>${inline}</style>`)
+    .replace('<script type="module" src="%JS%"></script>', () => `<script>${js}</script>`)
+    .replaceAll('%SITE_URL%', '');
+  await writeFile(path.join(root, 'OPEN-ME.html'), html);
 }
 
 async function loadProfile() {

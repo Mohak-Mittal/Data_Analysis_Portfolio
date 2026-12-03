@@ -25,6 +25,6 @@ export function goToSection(e: { preventDefault(): void; metaKey?: boolean; ctrl
   if (e.metaKey || e.ctrlKey) return;
   e.preventDefault();
   if (location.hash.startsWith('#/')) { location.hash = id; return; }
-  history.replaceState(null, '', `#${id}`);
+  try { history.replaceState(null, '', `#${id}`); } catch { /* sandboxed or file previews */ }
   scrollToSection(id);
 }
