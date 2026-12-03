@@ -62,7 +62,7 @@ async function build() {
   await writeFile(path.join(out, 'assets', cssName), style);
 
   const site = process.env.SITE_URL ? process.env.SITE_URL.replace(/\/?$/, '/') : '';
-  let html = (await readFile(path.join(root, 'index.html'), 'utf8'))
+  let html = (await readFile(path.join(root, 'src/template.html'), 'utf8'))
     .replace('%CSS%', `assets/${cssName}`)
     .replace('%JS%', path.relative(out, path.resolve(root, entry)).split(path.sep).join('/'))
     .replaceAll('%SITE_URL%', site);
@@ -70,13 +70,13 @@ async function build() {
   if (dev) html = html.replace('</body>', `<script>new EventSource('/__reload').onmessage=()=>location.reload()</script></body>`);
   await writeFile(path.join(out, 'index.html'), html);
 
-  if (!dev) await standalone(style, hasResume);
+  if (!dev) await standalone(style, hasResume, profile);
 
   console.log(`Built ${path.basename(out)}/ in ${Date.now() - started} ms. Resume: ${hasResume ? 'found' : 'not added yet'}.`);
 }
 
-/** One self-contained file that opens by double-click (no server, no install). */
-async function standalone(style, hasResume) {
+/** Self-contained index.html in the project root: works on GitHub Pages and by double-click. */
+async function standalone(style, hasResume, profile) {
   const bundle = await esbuild.build({
     absWorkingDir: root, entryPoints: ['src/main.tsx'], bundle: true, format: 'iife', target: 'es2022', jsx: 'automatic',
     minify: true, write: false, outdir: 'unused', legalComments: 'none',
@@ -89,14 +89,19 @@ async function standalone(style, hasResume) {
   }
   const js = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
   const icon = `data:image/svg+xml,${encodeURIComponent(await readFile(path.join(root, 'public/favicon.svg'), 'utf8'))}`;
-  const html = (await readFile(path.join(root, 'index.html'), 'utf8'))
+  const html = (await readFile(path.join(root, 'src/template.html'), 'utf8'))
     .replace(/\s*<link rel="preload"[^>]*>/, '')
     .replace(/\s*<meta property="og:image[^>]*>/g, '')
     .replace('href="favicon.svg"', () => `href="${icon}"`)
     .replace('<link rel="stylesheet" href="%CSS%" />', () => `<style>${inline}</style>`)
     .replace('<script type="module" src="%JS%"></script>', () => `<script>${js}</script>`)
     .replaceAll('%SITE_URL%', '');
-  await writeFile(path.join(root, 'OPEN-ME.html'), html);
+  await writeFile(path.join(root, 'index.html'), html);
+  // GitHub Pages serves the repository root, so the resume must exist there too.
+  if (hasResume) {
+    await mkdir(path.join(root, path.dirname(profile.resumePath)), { recursive: true });
+    await cp(path.join(root, 'public', profile.resumePath), path.join(root, profile.resumePath));
+  }
 }
 
 async function loadProfile() {
@@ -133,7 +138,6 @@ if (mode === 'preview') {
   let timer, running = Promise.resolve();
   const changed = () => { clearTimeout(timer); timer = setTimeout(() => { running = running.then(build).then(() => clients.forEach((c) => c.write('data: reload\n\n'))).catch((e) => console.error(e.message)); }, 150); };
   for (const dir of ['src', 'public']) watch(path.join(root, dir), { recursive: true }, changed);
-  watch(path.join(root, 'index.html'), changed);
 } else {
   await build();
 }
