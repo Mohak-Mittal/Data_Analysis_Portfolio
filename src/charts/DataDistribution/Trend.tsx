@@ -21,7 +21,7 @@ export function Trend({ data }: { data: MatrixDataset }) {
           const fill = area<number>().x((_, k) => x(k)!).y0(h - 26).y1((v) => y(v)).curve(curveMonotoneX);
           return (
             <>
-              <defs><linearGradient id="trendfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#9B5CFF" stopOpacity=".38" /><stop offset="1" stopColor="#9B5CFF" stopOpacity="0" /></linearGradient></defs>
+              <defs><linearGradient id="trendfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#71c2ea" stopOpacity=".38" /><stop offset="1" stopColor="#71c2ea" stopOpacity="0" /></linearGradient></defs>
               {y.ticks(4).map((t) => <g key={t}><line className="gridline" x1="46" x2={w - 12} y1={y(t)} y2={y(t)} /><text x="38" y={y(t) + 4} textAnchor="end">{fmt(t)}</text></g>)}
               <path d={fill(totals)!} fill="url(#trendfill)" />
               <path className="trend-line draw" pathLength={1} key={data.id} d={path(totals)!} />

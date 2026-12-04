@@ -11,7 +11,7 @@ import { useReducedMotion } from '../../hooks';
 
 export function Hero() {
   const root = useRef<HTMLElement>(null);
-  const par = useParallax<HTMLHeadingElement>(0.14);
+  const par = useParallax<HTMLHeadingElement>(0.05);
   const reduced = useReducedMotion();
   return (
     <section ref={root} id="home" tabIndex={-1} className="hero"
@@ -21,18 +21,14 @@ export function Hero() {
         root.current!.style.setProperty('--my', String(e.clientY / innerHeight - 0.5));
       }}>
       <div className="wrap hero-inner">
-        <p className="hero-eyebrow fade" style={{ animationDelay: '500ms' }}>{profile.professionalTitle.split('|').map((s) => <span key={s}>{s.trim()}</span>)}</p>
-        <h1 ref={par} className="hero-name">
-          <span className="line"><SplitText text={profile.firstName.toUpperCase()} delay={650} /></span>
-          <span className="line line-2"><SplitText text={profile.lastName.toUpperCase()} delay={900} /></span>
-        </h1>
-        <div className="hero-grid">
-          <div className="fade" style={{ animationDelay: '1300ms' }}>
-            <p className="hero-role">{profile.role}</p>
-            <p className="hero-tagline">“{profile.tagline}”</p>
-          </div>
-          <div className="fade" style={{ animationDelay: '1450ms' }}>
+        <div className="hero-copy">
+          <p className="hero-role fade" style={{ animationDelay: '500ms' }}>{profile.role}</p>
+          <h1 ref={par} className="hero-name"><SplitText text={`${profile.firstName} ${profile.lastName}`.toUpperCase()} delay={650} step={35} /></h1>
+          <div className="fade" style={{ animationDelay: '1100ms' }}>
+            <p className="hero-tagline">{profile.tagline}</p>
             <p className="hero-intro">{profile.intro}</p>
+          </div>
+          <div className="fade" style={{ animationDelay: '1300ms' }}>
             <div className="actions">
               <Button href="#projects" onClick={(e) => goToSection(e, 'projects')}>Explore Projects <LuArrowRight aria-hidden /></Button>
               <ResumeButton />
@@ -40,6 +36,7 @@ export function Hero() {
             <Socials />
           </div>
         </div>
+        <p className="hero-eyebrow fade" style={{ animationDelay: '1500ms' }}>{profile.professionalTitle.split('|').map((t) => <span key={t}>{t.trim()}</span>)}</p>
       </div>
       <a className="scroll-cue" href="#about" onClick={(e) => goToSection(e, 'about')}><span>Scroll</span><LuArrowDown aria-hidden /></a>
     </section>

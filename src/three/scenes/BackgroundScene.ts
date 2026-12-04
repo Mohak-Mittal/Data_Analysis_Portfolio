@@ -2,11 +2,11 @@ import { createContext, createProgram, releaseContext } from '../effects/gl';
 import { viewProjection, damp } from '../effects/math';
 import { createLoop } from '../effects/loop';
 import { atmosphereFS, atmosphereVS, particleFS, particleVS } from '../materials/shaders';
-import { buildFormations } from '../particles/formations';
+import { buildSurface } from '../particles/formations';
 import { sceneSections } from '../../config/navigation';
 
 /** How bright the environment is behind each section (text-heavy areas are calmer). */
-const energy = [1, 0.6, 0.45, 0.5, 0.35, 0.55, 0.45, 0.75];
+const energy = [1, 0.58, 0.45, 0.42, 0.28, 0.55, 0.48, 0.68];
 
 export function createBackground(host: HTMLElement, reduced: boolean, onFail: () => void) {
   const canvas = document.createElement('canvas');
@@ -16,11 +16,10 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
 
   const small = matchMedia('(max-width: 760px)').matches;
   const weak = (navigator.hardwareConcurrency || 4) <= 4;
-  const count = small ? 3800 : weak ? 7000 : 13000;
-  const formations = buildFormations(count);
-  const seeds = Float32Array.from({ length: count }, (_, i) => (i * 0.618033988749) % 1);
+  const surface = small ? buildSurface(110, 52) : weak ? buildSurface(160, 70) : buildSurface(230, 96);
+  const formations = surface.positions;
 
-  let atmo: WebGLProgram, parts: WebGLProgram, quad: WebGLBuffer, seedBuf: WebGLBuffer;
+  let atmo: WebGLProgram, parts: WebGLProgram, quad: WebGLBuffer, uvBuf: WebGLBuffer, lineBuf: WebGLBuffer;
   let buffers: WebGLBuffer[] = [];
   const buffer = (data: Float32Array) => {
     const b = gl.createBuffer()!;
@@ -39,7 +38,10 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
     atmo = createProgram(gl, atmosphereVS, atmosphereFS);
     parts = createProgram(gl, particleVS, particleFS);
     quad = buffer(new Float32Array([-1, -1, 3, -1, -1, 3]));
-    seedBuf = buffer(seeds);
+    uvBuf = buffer(surface.uv);
+    lineBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lineBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, surface.lines, gl.STATIC_DRAW);
     buffers = formations.map(buffer);
   };
 
@@ -61,7 +63,8 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
       if (!el) continue;
       const top = el.getBoundingClientRect().top;
       // Morph during the final 70% of a viewport before the next section arrives.
-      if (i > 0) value = Math.max(value, i - 1 + Math.min(1, Math.max(0, (line + innerHeight * 0.35 - top) / (innerHeight * 0.7))));
+      const progress = Math.min(1, (line + innerHeight * 0.35 - top) / (innerHeight * 0.7));
+      if (i > 0 && progress > 0) value = Math.max(value, i - 1 + progress);
     }
     target = override ?? value;
     loop?.invalidate();
@@ -82,6 +85,7 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
     return loc;
   };
 
+  let born = -1;
   const draw = (time: number, dt: number) => {
     if (gl.isContextLost()) return;
     const k = reduced ? 1 : damp(3.2, dt);
@@ -108,7 +112,7 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.useProgram(parts);
-    const locs = [attrib(parts, 'aFrom', buffers[from]!, 3), attrib(parts, 'aTo', buffers[from + 1]!, 3), attrib(parts, 'aSeed', seedBuf, 1)];
+    const locs = [attrib(parts, 'aFrom', buffers[from]!, 3), attrib(parts, 'aTo', buffers[from + 1]!, 3), attrib(parts, 'aUv', uvBuf, 2)];
     const aspect = width / height;
     const distance = aspect < 0.8 ? 14 : 10;
     const vp = viewProjection({
@@ -119,9 +123,21 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
     gl.uniform1f(u(parts, 'uMix'), mix);
     gl.uniform1f(u(parts, 'uTime'), t);
     gl.uniform1f(u(parts, 'uScale'), canvas.height / 900);
-    gl.uniform1f(u(parts, 'uEnergy'), e * (aspect < 0.8 ? 0.75 : 1));
+    gl.uniform1f(u(parts, 'uEnergy'), e * (aspect < 0.8 ? 0.8 : 1));
     gl.uniform2f(u(parts, 'uPointer'), mouse.tx, mouse.ty);
-    gl.drawArrays(gl.POINTS, 0, Math.floor(count * (quality < 0.75 ? 0.65 : 1)));
+    // Wall-clock based, so the intro takes the same time on slow devices.
+    if (born < 0) born = performance.now();
+    gl.uniform1f(u(parts, 'uIntro'), reduced ? 1 : Math.min(1, Math.max(0, (performance.now() - born - 350) / 2200)));
+    gl.uniform1f(u(parts, 'uShift'), aspect < 0.8 ? -3.7 : aspect < 1.25 ? -1.4 : 0);
+    gl.uniform4f(u(parts, 'uSpinFrom'), ...(surface.spins[from] as [number, number, number, number]));
+    gl.uniform4f(u(parts, 'uSpinTo'), ...(surface.spins[from + 1] as [number, number, number, number]));
+    gl.uniform1f(u(parts, 'uLine'), 1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, lineBuf);
+    gl.drawElements(gl.LINES, surface.lines.length, gl.UNSIGNED_SHORT, 0);
+    if (quality > 0.65) {
+      gl.uniform1f(u(parts, 'uLine'), 0);
+      gl.drawArrays(gl.POINTS, 0, surface.count);
+    }
     locs.forEach((l) => gl.disableVertexAttribArray(l));
     canvas.dataset.formation = current.toFixed(2);
 
@@ -158,7 +174,7 @@ export function createBackground(host: HTMLElement, reduced: boolean, onFail: ()
       removeEventListener('pointermove', onPointer);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
-      [quad, seedBuf, ...buffers].forEach((b) => gl.deleteBuffer(b));
+      [quad, uvBuf, lineBuf, ...buffers].forEach((b) => gl.deleteBuffer(b));
       gl.deleteProgram(atmo); gl.deleteProgram(parts);
       releaseContext(gl);
       canvas.remove();

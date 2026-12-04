@@ -49,7 +49,7 @@ export function Correlations({ rows, columns, x, y, onPick }: { rows: Row[]; col
                 return (
                   <td key={c}>
                     <button type="button" aria-label={`${label(r)} and ${label(c)}: ${v.toFixed(2)}`} aria-pressed={x === c && y === r}
-                      style={{ background: v >= 0 ? `rgba(155,92,255,${a * 0.62})` : `rgba(214,120,170,${a * 0.55})`, borderStyle: v < 0 ? 'dashed' : 'solid' }}
+                      style={{ background: v >= 0 ? `rgba(113,194,234,${a * 0.62})` : `rgba(226,164,92,${a * 0.55})`, borderStyle: v < 0 ? 'dashed' : 'solid' }}
                       onClick={() => onPick(c, r)}>{v.toFixed(2)}</button>
                   </td>
                 );
@@ -58,7 +58,7 @@ export function Correlations({ rows, columns, x, y, onPick }: { rows: Row[]; col
           ))}
         </tbody>
       </table>
-      <p className="readout">Violet: positive. Rose with dashed edge: negative.</p>
+      <p className="readout">Blue: positive. Amber with dashed edge: negative.</p>
     </div>
   );
 }

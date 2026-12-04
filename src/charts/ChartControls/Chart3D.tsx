@@ -8,6 +8,7 @@ import { seriesColors } from '../../config/theme';
 import type { MatrixDataset } from '../../data/analytics';
 import { fmt } from '../../utils/stats';
 import { Segmented } from './ChartControls';
+import { drawSurface } from './surface';
 
 export const views = {
   iso: { label: 'Perspective', yaw: 0.62, pitch: 0.46 },
@@ -20,7 +21,7 @@ const H = 3.4;
 export interface Cell { series: number; col: number; value: number }
 
 /** Shared 3D chart shell: camera presets, orbit drag, axes, tooltips and table fallback. */
-export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'line' }) {
+export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'line' | 'surface' }) {
   const [view, setView] = useState<View>('iso');
   const [tip, setTip] = useState<Cell | null>(null);
   const nC = data.columns.length, nS = data.rows.length;
@@ -39,7 +40,7 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
   const axisLabels: { text: string; pos: Vec3; cls: string }[] = [
     ...data.columns.map((c, i) => ({ text: c, pos: [X(i), -0.25, z1 + 0.35] as Vec3, cls: 'axis-x' })),
     ...data.rows.map((r, s) => ({ text: r.name, pos: [x1 + 0.55, -0.05, Z(s)] as Vec3, cls: 'axis-z' })),
-    ...ticks.map((t) => ({ text: fmt(t), pos: [x0 - 0.35, (t / top) * H, z0] as Vec3, cls: 'axis-y' })),
+    ...ticks.map((t) => ({ text: fmt(t), pos: [x0 - 0.45, (t / top) * H, z1] as Vec3, cls: 'axis-y' })),
   ];
 
   const { host, webgl, redraw } = useScene(({ time, dt, width, height, reduced, renderer }) => {
@@ -48,18 +49,19 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
     const k = reduced ? 1 : damp(5, dt);
     s.yaw += (s.ty - s.yaw) * k; s.pitch += (s.tp - s.pitch) * k;
     const aspect = width / height;
-    const dist = (aspect < 1.25 ? 13.2 / Math.max(0.62, aspect) : 12.4) + (nC - 8) * 0.3;
+    const dist = (aspect < 1.25 ? 16.2 / Math.max(0.66, aspect) : 13.1) + (nC - 8) * 0.3;
     const target: Vec3 = [0.2, 1.25, 0];
     const cam: Camera = { eye: orbit(target, s.yaw + (reduced || s.drag ? 0 : Math.sin(time * 0.22) * 0.035), s.pitch, dist), target, fov: 0.66, aspect };
     const vp = viewProjection(cam);
     s.cam = cam; s.vp = vp; s.w = width; s.h = height;
     const tris = new Mesh(), lines = new Mesh(), points = new Mesh();
-    const grid: [number, number, number, number] = [0.45, 0.31, 0.66, 0.35];
+    const grid: [number, number, number, number] = [.356, .528, .614, 0.35];
     for (let i = 0; i <= nC; i++) lines.line([X(i - 0.5), 0, z0], [X(i - 0.5), 0, z1], grid);
     for (let j = 0; j <= nS; j++) lines.line([x0, 0, Z(j - 0.5)], [x1, 0, Z(j - 0.5)], grid);
     for (const t of ticks) { const y = (t / top) * H; lines.line([x0, y, z0], [x1, y, z0], grid); lines.line([x0, y, z0], [x0, y, z1], grid); }
-    lines.line([x0, 0, z0], [x0, H, z0], [0.78, 0.64, 1, 0.8]);
-    lines.line([x0, 0, z1], [x1, 0, z1], [0.78, 0.64, 1, 0.8]);
+    lines.line([x0, 0, z1], [x0, H, z1], [.687, .864, .953, 0.8]);
+    lines.line([x0, 0, z1], [x1, 0, z1], [.687, .864, .953, 0.8]);
+    const surf: Vec3[][] = [];
     data.rows.forEach((row, r) => {
       const rgb = hexToRgb(seriesColors[r % seriesColors.length]!);
       const pts = row.values.map((v, c) => {
@@ -69,11 +71,19 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
         s.heights[idx] = (s.heights[idx] ?? 0) + (goal - (s.heights[idx] ?? 0)) * k;
         return [X(c), s.heights[idx]!, Z(r)] as Vec3;
       });
+      surf.push(pts);
       pts.forEach((p, c) => {
         const hot = tip?.series === r && tip.col === c;
-        const col: Vec3 = hot ? [1, 0.95, 1] : rgb;
+        const col: Vec3 = hot ? [.966, .976, .984] : rgb;
         if (kind === 'bar') {
-          tris.box([p[0] - 0.27, 0, p[2] - 0.27], [p[0] + 0.27, Math.max(0.01, p[1]), p[2] + 0.27], col);
+          const h = Math.max(0.01, p[1]), w = 0.2;
+          tris.box([p[0] - w, 0, p[2] - w], [p[0] + w, h, p[2] + w], col, 0.93);
+          const edge: [number, number, number, number] = [0.93, 0.97, 1, hot ? 1 : 0.6];
+          lines.line([p[0] - w, h, p[2] - w], [p[0] + w, h, p[2] - w], edge); lines.line([p[0] + w, h, p[2] - w], [p[0] + w, h, p[2] + w], edge);
+          lines.line([p[0] + w, h, p[2] + w], [p[0] - w, h, p[2] + w], edge); lines.line([p[0] - w, h, p[2] + w], [p[0] - w, h, p[2] - w], edge);
+        } else if (kind === 'surface') {
+          points.push(p, [1, 1, 1, hot ? 0.35 : 0], 48);
+          points.push(p, hot ? [1, 0.76, 0.45, 1] : [0.96, 0.98, 1, 0.9], hot ? 18 : 7);
         } else {
           const n = pts[c + 1];
           if (n) {
@@ -87,6 +97,7 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
         }
       });
     });
+    if (kind === 'surface') drawSurface(surf, H, tris, lines);
     renderer?.render(vp, { tris, lines, points });
     axisLabels.forEach((l, i) => {
       const el = labels.current[i];
@@ -134,7 +145,9 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
     <figure className="chart3d">
       <div className="chart-bar">
         <Segmented label="Camera view" value={view} onChange={choose} options={Object.entries(views).map(([id, v]) => ({ id, label: v.label }))} />
-        <ul className="legend">{data.rows.map((r, i) => <li key={r.name}><i style={{ background: seriesColors[i % seriesColors.length] }} />{r.name}</li>)}</ul>
+        {kind === 'surface'
+          ? <p className="ramp"><span>Low</span><i /><span>High</span></p>
+          : <ul className="legend">{data.rows.map((r, i) => <li key={r.name}><i style={{ background: seriesColors[i % seriesColors.length] }} />{r.name}</li>)}</ul>}
       </div>
       <div
         ref={host} className="scene chart-stage" tabIndex={0} data-testid="chart3d"
@@ -162,7 +175,7 @@ export function Chart3D({ data, kind }: { data: MatrixDataset; kind: 'bar' | 'li
         {!webgl && <div className="chart-fallback"><p>3D rendering is unavailable, so the same values are shown as a table.</p><DataMatrix data={data} /></div>}
       </div>
       <figcaption>
-        <span className="demo-tag">{data.demo ? 'Demonstration data' : 'Project data'}</span> {data.name} ({data.unit}). Source: {data.source}.
+        <span className="demo-tag">{data.demo ? 'Demonstration data' : 'Project data'}</span> {data.name} ({data.unit}). Source: {data.source}.{kind === 'surface' && ' Dots are the actual values; the surface between them is smoothed for display.'}
       </figcaption>
       <details className="data-details"><summary>View values as a table</summary><DataMatrix data={data} /></details>
     </figure>

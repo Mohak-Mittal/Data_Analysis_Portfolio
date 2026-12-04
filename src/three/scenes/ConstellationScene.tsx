@@ -39,18 +39,18 @@ export default function Constellation({ filter }: { filter: string }) {
       s.glow[i]! += ((on ? 1 : 0.14) - s.glow[i]!) * (reduced ? 1 : damp(7, dt));
       const g = s.glow[i]!;
       const hot = active === i;
-      points.push(n.pos, [0.61, 0.36, 1, 0.28 * g], hot ? 95 : 55);
-      points.push(n.pos, n.skill.level === 'practical' ? [0.86, 0.77, 1, g] : n.skill.level === 'developing' ? [0.61, 0.36, 1, g] : [0.44, 0.22, 0.85, g], hot ? 20 : 13);
+      points.push(n.pos, [.443, .759, .917, 0.28 * g], hot ? 95 : 55);
+      points.push(n.pos, n.skill.level === 'practical' ? [.845, .892, .925, g] : n.skill.level === 'developing' ? [.443, .759, .917, g] : [.302, .613, .768, g], hot ? 20 : 13);
       // Connect each node to the next in its category, and to the category hub.
       const group = nodes.map((m, k) => ({ m, k })).filter((o) => o.m.c === n.c);
       const next = group[(group.findIndex((o) => o.k === i) + 1) % group.length]!.m;
-      lines.line(n.pos, next.pos, [0.61, 0.36, 1, (hot ? 0.9 : 0.34) * g]);
-      lines.line(n.pos, anchors[n.c]!, [0.44, 0.22, 0.85, (hot ? 0.8 : 0.22) * g], [0.44, 0.22, 0.85, 0.05]);
+      lines.line(n.pos, next.pos, [.443, .759, .917, (hot ? 0.9 : 0.34) * g]);
+      lines.line(n.pos, anchors[n.c]!, [.302, .613, .768, (hot ? 0.8 : 0.22) * g], [.302, .613, .768, 0.05]);
       const p = (time * 0.22 + i * 0.137) % 1;
-      if (!reduced) points.push([n.pos[0] + (next.pos[0] - n.pos[0]) * p, n.pos[1] + (next.pos[1] - n.pos[1]) * p, n.pos[2] + (next.pos[2] - n.pos[2]) * p], [0.78, 0.64, 1, 0.7 * g], 6);
+      if (!reduced) points.push([n.pos[0] + (next.pos[0] - n.pos[0]) * p, n.pos[1] + (next.pos[1] - n.pos[1]) * p, n.pos[2] + (next.pos[2] - n.pos[2]) * p], [.687, .864, .953, 0.7 * g], 6);
     });
-    anchors.forEach((a, i) => anchors.slice(i + 1).forEach((b) => lines.line(a, b, [0.33, 0.19, 0.55, 0.28])));
-    dust.forEach((d, i) => points.push(d, [0.61, 0.36, 1, 0.2 + 0.18 * Math.sin(time + i)], 4 + (i % 3) * 2));
+    anchors.forEach((a, i) => anchors.slice(i + 1).forEach((b) => lines.line(a, b, [.237, .414, .503, 0.28])));
+    dust.forEach((d, i) => points.push(d, [.443, .759, .917, 0.2 + 0.18 * Math.sin(time + i)], 4 + (i % 3) * 2));
     renderer?.render(vp, { lines, points });
     nodes.forEach((n, i) => {
       const el = refs.current[i];

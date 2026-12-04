@@ -91,12 +91,13 @@ async function standalone(style, hasResume, profile) {
   const icon = `data:image/svg+xml,${encodeURIComponent(await readFile(path.join(root, 'public/favicon.svg'), 'utf8'))}`;
   const html = (await readFile(path.join(root, 'src/template.html'), 'utf8'))
     .replace(/\s*<link rel="preload"[^>]*>/, '')
-    .replace(/\s*<meta property="og:image[^>]*>/g, '')
     .replace('href="favicon.svg"', () => `href="${icon}"`)
     .replace('<link rel="stylesheet" href="%CSS%" />', () => `<style>${inline}</style>`)
     .replace('<script type="module" src="%JS%"></script>', () => `<script>${js}</script>`)
     .replaceAll('%SITE_URL%', '');
   await writeFile(path.join(root, 'index.html'), html);
+  // Images are separate files, so mirror them next to the root index.html.
+  await cp(path.join(root, 'public/assets/images'), path.join(root, 'assets/images'), { recursive: true, filter: (f) => !f.endsWith('README.md') });
   // GitHub Pages serves the repository root, so the resume must exist there too.
   if (hasResume) {
     await mkdir(path.join(root, path.dirname(profile.resumePath)), { recursive: true });

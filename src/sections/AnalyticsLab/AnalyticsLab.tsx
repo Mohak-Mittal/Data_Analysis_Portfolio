@@ -8,10 +8,10 @@ export function AnalyticsLab() {
   return (
     <section id="lab" tabIndex={-1} className="section section-lab">
       <div className="wrap">
-        <SectionHead index="04" label="Analytics lab" title={<>Pick up the data and <em>turn it over</em>.</>}>
+        <SectionHead index="04" label="Analytics lab" title={<>Explore the data from <em>every angle</em>.</>}>
           An interactive workbench. The built-in numbers are synthetic demonstration data, not results from any business or client.
         </SectionHead>
-        <LazyMount minHeight={900}><LabContent /></LazyMount>
+        <LazyMount minHeight={820}><LabContent /></LazyMount>
       </div>
     </section>
   );
